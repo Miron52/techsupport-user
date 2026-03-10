@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VT Техподдержка — Прототип</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
+button { font-family: inherit; }
+input { font-family: inherit; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+
+const GREEN = "#43A047";
+const YELLOW_BG = "#FFFDE7";
+const BLUE = "#1E88E5";
+const ORANGE = "#FB8C00";
+const PURPLE = "#7C4DFF";
+const G200 = "#EEE";
+const G300 = "#E0E0E0";
+const G400 = "#BDBDBD";
+const G500 = "#9E9E9E";
+const G600 = "#757575";
+const G800 = "#424242";
+const G900 = "#212121";
+
+const STATUS_MAP = {
+  NEW: { label: "Новый", color: GREEN, bg: "#E8F5E9" },
+  IN_PROGRESS: { label: "В работе", color: BLUE, bg: "#E3F2FD" },
+  CLOSED: { label: "Закрыто", color: G500, bg: "#F5F5F5" },
+};
+
+const PAGES = [
+  { id: "kanban", name: "Заказ в разработку", entity: null, eid: null, url: "vladis.vt24.ru/order-development" },
+  { id: "source", name: "Рекламный канал", entity: "Яндекс.Недвижимость", eid: 4, url: "vladis.vt24.ru/source/4" },
+  { id: "souvenir", name: "Сувенирка", entity: null, eid: null, url: "vladis.vt24.ru/souvenir" },
+];
+
+const TICKETS = [
+  {
+    id: "t1", num: "#4573", title: "Фид не выгружается", status: "IN_PROGRESS",
+    date: "Сегодня", unread: 2, preview: "Нашли проблему, исправляем.",
+    ctx: { section: "Рекламный канал", entity: "Яндекс.Недвижимость", eid: 4 },
+    msgs: [
+      { f: "u", t: "Фид не выгружается уже 2 дня, ошибка 500.", h: "09:15" },
+      { f: "s", t: "Обращение зарегистрировано. Номер: #4573", h: "09:15" },
+      { f: "s", t: "Ответственный: Авсенова Елена. Статус: В работе", h: "09:20" },
+      { f: "o", t: "Добрый день! Уточните, какой именно фид?", h: "09:30" },
+      { f: "u", t: "Фид объектов, для Яндекс.Недвижимости", h: "09:35" },
+      { f: "o", t: "Нашли проблему — серверная ошибка. Исправляем.", h: "10:45" },
+    ],
+  },
+  {
+    id: "t2", num: "#4571", title: "Хочу экспорт в Excel", status: "NEW",
+    date: "Вчера", unread: 0, preview: "Нужна возможность экспортировать данные.",
+    ctx: { section: "CRM", entity: null, eid: null },
+    msgs: [
+      { f: "u", t: "Нужна возможность экспортировать данные по сделкам в Excel.", h: "10:22" },
+      { f: "s", t: "Обращение зарегистрировано. Номер: #4571", h: "10:22" },
+    ],
+  },
+  {
+    id: "t3", num: "#4568", title: "Вопрос по настройке прав", status: "CLOSED",
+    date: "8 марта", unread: 0, preview: "Настройки в Управление → Роли.",
+    ctx: { section: "Управление", entity: null, eid: null },
+    msgs: [
+      { f: "u", t: "Как настроить права доступа для новых сотрудников?", h: "11:00" },
+      { f: "s", t: "Обращение зарегистрировано. Номер: #4568", h: "11:00" },
+      { f: "o", t: "Настройки доступа в разделе Управление → Роли.", h: "11:30" },
+      { f: "u", t: "Спасибо, нашла!", h: "11:35" },
+      { f: "s", t: "Обращение закрыто. Результат: Проблема решена", h: "11:40" },
+    ],
+  },
+];
+
+const PERSONAL_CHATS = [
+  { name: "Кучин Сергей Евгеньевич", date: "6 марта 15:15", text: "по сути вот процесс" },
+  { name: "Васильев Павел Михайло...", date: "4 марта 10:42", text: "я освободился, можем созвониться" },
+  { name: "Кузьмин Илья Александр...", date: "3 марта 17:16", text: "MyronetIIIc" },
+  { name: "Соколов Евгений", date: "3 марта 16:24", text: "Привет! Хочу предложить..." },
+];
+
+function now() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function Ava({ name, size }) {
+  const s = size || 40;
+  const colors = ["#E53935", "#1E88E5", "#43A047", "#FB8C00", "#8E24AA", "#D81B60"];
+  const idx = name.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length;
+  const letters = name.split(" ").slice(0, 2).map(w => w[0]).join("");
+  return (
+    <div style={{ width: s, height: s, borderRadius: "50%", background: colors[idx], display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: s * 0.36, fontWeight: 600, flexShrink: 0 }}>
+      {letters}
+    </div>
+  );
+}
+
+function Badge({ status }) {
+  const s = STATUS_MAP[status];
+  if (!s) return null;
+  return (
+    <span style={{ fontSize: 10, fontWeight: 600, color: s.color, background: s.bg, padding: "2px 6px", borderRadius: 3 }}>
+      {s.label}
+    </span>
+  );
+}
+
+// ═══ CONTEXT CARD ═══
+function CtxCard({ page, onRemove }) {
+  return (
+    <div style={{ background: "#FAFAFA", border: "1px solid #EEE", borderRadius: 8, padding: "8px 10px", margin: "6px 10px", fontSize: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between" }}>
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: G500, marginBottom: 2 }}>📍 КОНТЕКСТ ОБРАЩЕНИЯ</div>
+          <div style={{ fontWeight: 600, color: G800 }}>{page.name}</div>
+          {page.entity && <div style={{ color: G600, fontSize: 11 }}>{page.entity} · ID: {page.eid}</div>}
+          <div style={{ color: G400, fontSize: 10, marginTop: 2 }}>🔗 {page.url} <span style={{ color: GREEN }}>📷 Скриншот</span></div>
+        </div>
+        {onRemove && <button onClick={onRemove} style={{ background: "none", border: "none", cursor: "pointer", color: G400, fontSize: 11 }}>✕</button>}
+      </div>
+    </div>
+  );
+}
+
+// ═══ HELP DROPDOWN ═══
+function HelpDrop({ open, onClose, onReport }) {
+  if (!open) return null;
+  return (
+    <div>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 2000 }} />
+      <div style={{ position: "absolute", top: 50, right: 100, width: 330, background: "#fff", borderRadius: 12, boxShadow: "0 8px 32px rgba(0,0,0,.15)", zIndex: 2001, border: "1px solid #EEE", overflow: "hidden" }}>
+        <div style={{ padding: 16, borderBottom: "1px solid #EEE" }}>
+          <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#E8F5E9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>❓</div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>База знаний</div>
+              <div style={{ fontSize: 12, color: G600, lineHeight: 1.4 }}>Обучающие материалы, инструкции, видеотренинги</div>
+              <div style={{ color: GREEN, fontSize: 12, fontWeight: 600, marginTop: 6, cursor: "pointer" }}>Перейти в базу знаний</div>
+            </div>
+          </div>
+        </div>
+        <div style={{ padding: "12px 16px", borderBottom: "1px solid #EEE" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: G500, marginBottom: 8 }}>ПЕРСОНАЛЬНЫЙ МЕНЕДЖЕР</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Ava name="Гогин Андрей" size={36} />
+            <div style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>Гогин Андрей Александрович</div>
+            <span style={{ cursor: "pointer", fontSize: 16 }}>💬</span>
+          </div>
+        </div>
+        <div style={{ padding: "12px 16px", borderBottom: "1px solid #EEE" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: G500, marginBottom: 6 }}>С ЧЕГО НАЧАТЬ</div>
+          <div style={{ fontSize: 13, color: G600, padding: "4px 0", cursor: "pointer" }}>→ Справка по Платформе</div>
+          <div style={{ fontSize: 13, color: G600, padding: "4px 0", cursor: "pointer" }}>→ Видеоинструкции</div>
+        </div>
+        <div style={{ padding: "12px 16px" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: G500, marginBottom: 10 }}>ТЕХНИЧЕСКАЯ ПОДДЕРЖКА</div>
+          <div onClick={function() { onReport(); onClose(); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", background: "#E8F5E9", border: "1px solid #A5D6A7", borderRadius: 10, cursor: "pointer", marginBottom: 10, transition: "all .15s" }} onMouseEnter={function(e) { e.currentTarget.style.background = "#C8E6C9"; e.currentTarget.style.borderColor = GREEN; }} onMouseLeave={function(e) { e.currentTarget.style.background = "#E8F5E9"; e.currentTarget.style.borderColor = "#A5D6A7"; }}>
+            <div style={{ width: 36, height: 36, borderRadius: "50%", background: GREEN, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 16, flexShrink: 0 }}>✎</div>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: GREEN }}>Сообщить о проблеме</div>
+              <div style={{ fontSize: 11, color: G600, marginTop: 1 }}>Опишите проблему — специалист поможет</div>
+            </div>
+          </div>
+          <div style={{ fontSize: 13, color: G600, padding: "6px 4px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>💬 Написать в чат разработчику</div>
+          <div style={{ fontSize: 13, color: G600, padding: "6px 4px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>◇ Скачать Энидеск (anydesk)</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══ MESSAGE RENDERER ═══
+function Msg({ m }) {
+  if (m.f === "s") {
+    return (
+      <div style={{ display: "flex", justifyContent: "center", margin: "6px 10px" }}>
+        <div style={{ background: "rgba(255,255,255,.82)", borderRadius: 8, padding: "6px 12px", fontSize: 11, color: G600, textAlign: "center", lineHeight: 1.5, maxWidth: 240 }}>
+          {m.t}
+        </div>
+      </div>
+    );
+  }
+  const isU = m.f === "u";
+  return (
+    <div style={{ display: "flex", justifyContent: isU ? "flex-end" : "flex-start", padding: "2px 10px" }}>
+      <div style={{ maxWidth: "80%", padding: "7px 10px", borderRadius: isU ? "10px 2px 10px 10px" : "2px 10px 10px 10px", background: isU ? "#DCF8C6" : "rgba(255,255,255,.92)", boxShadow: "0 1px 1px rgba(0,0,0,.04)" }}>
+        {!isU && <div style={{ fontSize: 10, fontWeight: 600, color: GREEN, marginBottom: 1 }}>Техподдержка</div>}
+        <div style={{ fontSize: 13, color: G900, lineHeight: 1.4 }}>{m.t}</div>
+        <div style={{ fontSize: 9, color: G400, textAlign: "right", marginTop: 2 }}>{m.h} {isU && <span style={{ color: BLUE }}>✓✓</span>}</div>
+      </div>
+    </div>
+  );
+}
+
+// ═══ CHAT PANEL ═══
+function ChatPanel({ open, onClose, page, startNew }) {
+  const [tab, setTab] = React.useState("support");
+  const [view, setView] = React.useState(null);
+  const [msgs, setMsgs] = React.useState([]);
+  const [text, setText] = React.useState("");
+  const [hasCtx, setHasCtx] = React.useState(true);
+  const [sent, setSent] = React.useState(false);
+  const [ticketType, setTicketType] = React.useState(null);
+  const endRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (open && startNew) {
+      setTab("support");
+      setView("new");
+      setMsgs([]);
+      setSent(false);
+      setHasCtx(true);
+      setTicketType(null);
+    }
+  }, [open, startNew]);
+
+  React.useEffect(() => {
+    if (endRef.current) endRef.current.scrollIntoView({ behavior: "smooth" });
+  }, [msgs.length]);
+
+  function send() {
+    if (!text.trim()) return;
+    var newMsg = { f: "u", t: text.trim(), h: now() };
+    if (view === "new" && !sent) {
+      var num = "#" + (4574 + Math.floor(Math.random() * 100));
+      var typeLabel = ticketType === "bug" ? "Баг" : ticketType === "idea" ? "Идея" : "Вопрос";
+      var sysMsg = { f: "s", t: "Обращение зарегистрировано. Номер: " + num + "\nТип: " + typeLabel, h: now() };
+      setMsgs(function(p) { return p.concat([newMsg, sysMsg]); });
+      setSent(true);
+      setText("");
+      setTimeout(function() {
+        setMsgs(function(p) { return p.concat([
+          { f: "s", t: "Ответственный: Авсенова Елена. Статус: В работе", h: now() },
+          { f: "o", t: "Добрый день! Уже смотрим вашу проблему.", h: now() },
+        ]); });
+      }, 2500);
+    } else {
+      setMsgs(function(p) { return p.concat([newMsg]); });
+      setText("");
+    }
+  }
+
+  function openTicket(t) {
+    setView(t);
+    setMsgs(t.msgs);
+    setSent(true);
+  }
+
+  function goBack() {
+    setView(null);
+    setMsgs([]);
+    setSent(false);
+    setHasCtx(true);
+    setTicketType(null);
+  }
+
+  var totalUnread = TICKETS.reduce(function(a, t) { return a + t.unread; }, 0);
+  var inChat = view !== null;
+  var isClosed = view && view !== "new" && view.status === "CLOSED";
+  var chatBg = "linear-gradient(180deg, #C8E6C9 0%, #E8F5E9 40%, #FFFDE7 100%)";
+
+  return (
+    <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 380, zIndex: 1500, background: "#fff", boxShadow: open ? "-2px 0 20px rgba(0,0,0,.08)" : "none", transform: open ? "translateX(0)" : "translateX(100%)", transition: "transform .25s ease", display: "flex", flexDirection: "column", borderLeft: "1px solid #EEE" }}>
+
+      {/* Header */}
+      <div style={{ padding: "8px 12px", display: "flex", alignItems: "center", gap: 6, borderBottom: "1px solid #EEE", flexShrink: 0 }}>
+        {inChat ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
+            <button onClick={goBack} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15, color: G500 }}>←</button>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: G900 }}>{view === "new" ? "Новое обращение" : view.title}</div>
+              {view === "new" && ticketType && <div style={{ fontSize: 11, color: G500 }}>{ticketType === "bug" ? "🐛 Баг" : ticketType === "idea" ? "💡 Идея" : "❓ Вопрос"}</div>}
+              {view !== "new" && <div style={{ fontSize: 11, color: G500 }}>{view.num}</div>}
+            </div>
+            <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, color: G400 }}>✕</button>
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
+            <input placeholder="Поиск..." style={{ flex: 1, padding: "7px 10px", border: "1px solid #EEE", borderRadius: 8, fontSize: 13, outline: "none", background: "#FAFAFA" }} />
+            {tab === "support" && (
+              <button onClick={function() { setView("new"); setMsgs([]); setSent(false); setHasCtx(true); setTicketType(null); }} style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>Создать</button>
+            )}
+            <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, color: G400 }}>✕</button>
+          </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      {!inChat && (
+        <div style={{ display: "flex", borderBottom: "1px solid #EEE", flexShrink: 0 }}>
+          {[
+            { k: "all", l: "Все" },
+            { k: "clients", l: "Клиенты" },
+            { k: "personal", l: "Личные" },
+            { k: "support", l: "Поддержка", badge: totalUnread },
+          ].map(function(t) {
+            return (
+              <button key={t.k} onClick={function() { setTab(t.k); }} style={{ flex: 1, padding: "10px 0", border: "none", borderBottom: tab === t.k ? "2px solid " + GREEN : "2px solid transparent", background: "none", fontSize: 12, cursor: "pointer", color: tab === t.k ? GREEN : G500, fontWeight: tab === t.k ? 600 : 400 }}>
+                {t.l}
+                {t.badge > 0 && <span style={{ marginLeft: 4, background: GREEN, color: "#fff", fontSize: 9, fontWeight: 700, borderRadius: 8, padding: "1px 5px" }}>{t.badge}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* List content */}
+      {!inChat && tab !== "support" && (
+        <div style={{ flex: 1, overflow: "auto" }}>
+          {PERSONAL_CHATS.map(function(c, i) {
+            return (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", borderBottom: "1px solid #F5F5F5", cursor: "pointer" }}>
+                <Ava name={c.name} size={44} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: G900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+                    <span style={{ fontSize: 11, color: G400, whiteSpace: "nowrap", marginLeft: 8 }}>{c.date}</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: G500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.text}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!inChat && tab === "support" && (
+        <div style={{ flex: 1, overflow: "auto" }}>
+          {TICKETS.map(function(t) {
+            return (
+              <div key={t.id} onClick={function() { openTicket(t); }} style={{ display: "flex", alignItems: "start", gap: 10, padding: "11px 14px", borderBottom: "1px solid #F5F5F5", cursor: "pointer", background: t.unread > 0 ? "#F0FFF0" : "transparent" }}>
+                <div style={{ width: 44, height: 44, borderRadius: "50%", background: GREEN, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 18 }}>🛟</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: G900 }}>{t.title}</span>
+                    <span style={{ fontSize: 11, color: G400, marginLeft: 8 }}>{t.date}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
+                    <span style={{ fontSize: 11, color: G500 }}>{t.num}</span>
+                    <Badge status={t.status} />
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: 12, color: G500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>{t.preview}</span>
+                    {t.unread > 0 && <span style={{ background: GREEN, color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 10, padding: "2px 7px", marginLeft: 8 }}>{t.unread}</span>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Chat view */}
+      {inChat && view === "new" && !ticketType && (
+        <div style={{ flex: 1, overflow: "auto", padding: 16 }}>
+          {hasCtx && <CtxCard page={page} onRemove={function() { setHasCtx(false); }} />}
+          <div style={{ textAlign: "center", padding: "20px 0 16px", color: G800, fontSize: 15, fontWeight: 600 }}>
+            Что случилось?
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <button onClick={function() { setTicketType("bug"); }} style={{
+              display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
+              background: "#FFF3E0", border: "1px solid #FFCC80", borderRadius: 12,
+              cursor: "pointer", textAlign: "left", transition: "all .15s",
+            }} onMouseEnter={function(e) { e.currentTarget.style.background = "#FFE0B2"; e.currentTarget.style.borderColor = ORANGE; }}
+               onMouseLeave={function(e) { e.currentTarget.style.background = "#FFF3E0"; e.currentTarget.style.borderColor = "#FFCC80"; }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: ORANGE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>🐛</div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: G900 }}>Баг</div>
+                <div style={{ fontSize: 12, color: G600, marginTop: 2 }}>Что-то не работает или работает неправильно</div>
+              </div>
+            </button>
+            <button onClick={function() { setTicketType("question"); }} style={{
+              display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
+              background: "#E3F2FD", border: "1px solid #90CAF9", borderRadius: 12,
+              cursor: "pointer", textAlign: "left", transition: "all .15s",
+            }} onMouseEnter={function(e) { e.currentTarget.style.background = "#BBDEFB"; e.currentTarget.style.borderColor = BLUE; }}
+               onMouseLeave={function(e) { e.currentTarget.style.background = "#E3F2FD"; e.currentTarget.style.borderColor = "#90CAF9"; }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>❓</div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: G900 }}>Вопрос</div>
+                <div style={{ fontSize: 12, color: G600, marginTop: 2 }}>Не могу разобраться, нужна помощь</div>
+              </div>
+            </button>
+            <button onClick={function() { setTicketType("idea"); }} style={{
+              display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
+              background: "#E8F5E9", border: "1px solid #A5D6A7", borderRadius: 12,
+              cursor: "pointer", textAlign: "left", transition: "all .15s",
+            }} onMouseEnter={function(e) { e.currentTarget.style.background = "#C8E6C9"; e.currentTarget.style.borderColor = GREEN; }}
+               onMouseLeave={function(e) { e.currentTarget.style.background = "#E8F5E9"; e.currentTarget.style.borderColor = "#A5D6A7"; }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: GREEN, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>💡</div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: G900 }}>Идея</div>
+                <div style={{ fontSize: 12, color: G600, marginTop: 2 }}>Хочу предложить улучшение</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {inChat && (view !== "new" || ticketType) && (
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0 }}>
+          <div style={{ flex: 1, overflow: "auto", background: chatBg, padding: "6px 0" }}>
+            {view === "new" && hasCtx && <CtxCard page={page} onRemove={function() { setHasCtx(false); }} />}
+            {view !== "new" && view.ctx && <CtxCard page={{ name: view.ctx.section, entity: view.ctx.entity, eid: view.ctx.eid, url: "" }} />}
+            {view === "new" && msgs.length === 0 && (
+              <div style={{ textAlign: "center", padding: "24px 20px", color: G400, fontSize: 13, lineHeight: 1.6 }}>
+                <div style={{ fontSize: 28, marginBottom: 6 }}>{ticketType === "bug" ? "🐛" : ticketType === "idea" ? "💡" : "❓"}</div>
+                {ticketType === "bug" && "Опишите, что не работает."}
+                {ticketType === "question" && "Задайте ваш вопрос."}
+                {ticketType === "idea" && "Опишите вашу идею."}
+              </div>
+            )}
+            {msgs.map(function(m, i) { return <Msg key={i} m={m} />; })}
+            <div ref={endRef} />
+          </div>
+          <div style={{ padding: "8px 10px", borderTop: "1px solid #EEE", display: "flex", alignItems: "center", gap: 6, background: "#fff", flexShrink: 0 }}>
+            <span style={{ color: G400, fontSize: 15 }}>📎</span>
+            <input value={text} onChange={function(e) { setText(e.target.value); }} onKeyDown={function(e) { if (e.key === "Enter") send(); }} placeholder={isClosed ? "Обращение закрыто" : ticketType === "bug" ? "Что не работает?" : ticketType === "idea" ? "Опишите идею..." : "Ваш вопрос..."} disabled={isClosed} style={{ flex: 1, padding: "8px 12px", border: "1px solid #EEE", borderRadius: 18, fontSize: 13, outline: "none", background: isClosed ? "#FAFAFA" : "#fff" }} />
+            <span style={{ color: G400, fontSize: 15 }}>😊</span>
+            <button onClick={send} disabled={!text.trim() || isClosed} style={{ width: 30, height: 30, borderRadius: "50%", border: "none", background: text.trim() && !isClosed ? GREEN : G300, color: text.trim() && !isClosed ? "#fff" : G400, cursor: text.trim() && !isClosed ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>➤</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══ PAGE CONTENT ═══
+function PageContent({ page }) {
+  if (page.id === "source") {
+    return (
+      <div style={{ padding: 20, maxWidth: 800, margin: "0 auto" }}>
+        <div style={{ background: "#fff", borderRadius: 10, padding: 24, border: "1px solid #EEE" }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginBottom: 20, fontSize: 12, color: G500 }}>
+            <span>Создано: 07.09.2022 23:33</span>
+            <span style={{ padding: "2px 8px", border: "1px solid " + G300, borderRadius: 4 }}>ID: 4 📋</span>
+            <span>ⓘ</span><span>🔖</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: G600, marginBottom: 4 }}>Название *</div>
+              <input value="Яндекс.Недвижимость" readOnly style={{ width: "100%", padding: "8px 12px", border: "1px solid " + G300, borderRadius: 6, fontSize: 13, background: "#FAFAFA" }} />
+            </div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: G600, marginBottom: 4 }}>Тип</div>
+              <input value="Интернет" readOnly style={{ width: "100%", padding: "8px 12px", border: "1px solid " + G300, borderRadius: 6, fontSize: 13, background: "#FAFAFA" }} />
+            </div>
+          </div>
+          <div style={{ marginTop: 20, padding: 40, border: "1px solid #EEE", borderRadius: 8, textAlign: "center", color: G400 }}>Содержимое карточки...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (page.id === "souvenir") {
+    var items = ["Папка для документов", "Блокнот А5", "Значок Домик", "Папка-конверт А4", "Кружка soft-touch", "Кружка Владис", "Лента для бейджа", "Ручка шариковая"];
+    var prices = [60, 100, 135, 85, 650, 500, 90, 60];
+    var icons = ["📁", "📓", "🏠", "📂", "☕", "🍵", "🎗", "🖊"];
+    return (
+      <div style={{ padding: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
+          {items.map(function(name, i) {
+            return (
+              <div key={i} style={{ border: "1px solid #EEE", borderRadius: 8, overflow: "hidden" }}>
+                <div style={{ height: 100, background: "#F5F5F5", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 36 }}>{icons[i]}</div>
+                <div style={{ padding: "8px 10px" }}>
+                  <div style={{ fontSize: 12, color: G800, marginBottom: 6 }}>{name}</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontWeight: 700 }}>{prices[i]} ₽</span>
+                    <button style={{ padding: "4px 12px", borderRadius: 16, border: "none", background: GREEN, color: "#fff", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>Заказать</button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // Kanban
+  return (
+    <div style={{ padding: "0 12px", display: "flex", gap: 10, overflow: "auto", flex: 1 }}>
+      {[
+        { t: "Новый", c: G800, n: 2241 },
+        { t: "Анализ проблемы", c: ORANGE, n: 988 },
+        { t: "Беклог", c: "#E53935", n: 661 },
+        { t: "Согласован", c: BLUE, n: 442 },
+      ].map(function(col, ci) {
+        return (
+          <div key={ci} style={{ minWidth: 220, flex: 1 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 4px" }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: col.c, padding: "2px 8px", borderRadius: 4, border: "1px solid " + col.c + "33" }}>{col.t}</span>
+              <span style={{ fontSize: 12, color: G400 }}>{col.n}</span>
+            </div>
+            {[1, 2, 3].map(function(i) {
+              return (
+                <div key={i} style={{ padding: "8px 10px", border: "1px solid #EEE", borderRadius: 6, marginBottom: 6, background: "#fff", cursor: "pointer" }}>
+                  <div style={{ fontSize: 11, color: G500, marginBottom: 3 }}>Business Process #{ci * 100 + i}</div>
+                  <div style={{ fontSize: 12, color: G800, lineHeight: 1.3 }}>Задача {col.t.toLowerCase()} {i}</div>
+                  <div style={{ display: "flex", gap: 2, marginTop: 6 }}>
+                    <Ava name={"User " + ci + i} size={22} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ═══ MAIN ═══
+function App() {
+  const [pageIdx, setPageIdx] = React.useState(0);
+  const [chatOpen, setChatOpen] = React.useState(false);
+  const [chatNew, setChatNew] = React.useState(false);
+  const [helpOpen, setHelpOpen] = React.useState(false);
+
+  var page = PAGES[pageIdx];
+
+  function openChat() {
+    setChatNew(false);
+    setChatOpen(true);
+    setHelpOpen(false);
+  }
+
+  function openNewTicket() {
+    setChatNew(true);
+    setChatOpen(true);
+    setHelpOpen(false);
+  }
+
+  return (
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", background: "#fff", overflow: "hidden", position: "relative" }}>
+
+      {/* Demo switcher */}
+      <div style={{ padding: "6px 16px", background: "#1a1a2e", display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+        <span style={{ color: "rgba(255,255,255,.5)", fontSize: 11 }}>Страница:</span>
+        {PAGES.map(function(p, i) {
+          return (
+            <button key={p.id} onClick={function() { setPageIdx(i); setChatOpen(false); setHelpOpen(false); }} style={{ padding: "3px 10px", borderRadius: 4, border: "none", fontSize: 11, cursor: "pointer", background: pageIdx === i ? "rgba(255,255,255,.15)" : "transparent", color: pageIdx === i ? "#fff" : "rgba(255,255,255,.4)" }}>
+              {p.name}
+            </button>
+          );
+        })}
+        <div style={{ flex: 1 }} />
+        <span style={{ color: "rgba(255,255,255,.2)", fontSize: 10 }}>❓ → дропдаун · «Сообщить о проблеме» → новый тикет · 💬 → чат-панель</span>
+      </div>
+
+      {/* VT Header */}
+      <div style={{ height: 50, background: YELLOW_BG, borderBottom: "1px solid " + G200, display: "flex", alignItems: "center", padding: "0 16px", gap: 10, flexShrink: 0, position: "relative" }}>
+        <span style={{ fontSize: 20, color: G600 }}>☰</span>
+        <span style={{ fontSize: 13, color: G500 }}>{page.name}</span>
+        <span style={{ fontSize: 16, color: GREEN, fontWeight: 700 }}>🏠 ВЛАДИС</span>
+        <div style={{ flex: 1, display: "flex", justifyContent: "center" }}>
+          <input placeholder="Поиск..." style={{ width: 240, padding: "6px 12px 6px 28px", border: "1px solid " + G300, borderRadius: 20, fontSize: 13, outline: "none" }} />
+        </div>
+        <span style={{ padding: "3px 8px", background: "#F5C518", borderRadius: 4, fontWeight: 700, fontSize: 11 }}>GPT-VT</span>
+        <div style={{ width: 26, height: 26, borderRadius: "50%", background: "#7CB342", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 10, fontWeight: 700, border: "2px solid #AED581" }}>ШМ</div>
+
+        <button onClick={function() { setHelpOpen(!helpOpen); setChatOpen(false); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 17, color: helpOpen ? GREEN : G500 }}>❓</button>
+        <span style={{ color: G500, fontSize: 16 }}>♡</span>
+        <span style={{ color: G500, fontSize: 16, position: "relative" }}>🔔<span style={{ position: "absolute", top: -4, right: -6, background: ORANGE, color: "#fff", fontSize: 8, fontWeight: 700, borderRadius: 7, padding: "1px 3px" }}>5</span></span>
+        <span style={{ color: G500, fontSize: 16 }}>📅</span>
+
+        <button onClick={function() { chatOpen ? setChatOpen(false) : openChat(); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 16, color: chatOpen ? GREEN : G500, position: "relative" }}>
+          💬
+          <span style={{ position: "absolute", top: -3, right: -5, background: GREEN, color: "#fff", fontSize: 8, fontWeight: 700, borderRadius: 7, padding: "1px 4px" }}>2</span>
+        </button>
+        <div style={{ width: 26, height: 26, borderRadius: "50%", background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 11, fontWeight: 600 }}>M</div>
+
+        <HelpDrop open={helpOpen} onClose={function() { setHelpOpen(false); }} onReport={openNewTicket} />
+      </div>
+
+      {/* Toolbar */}
+      <div style={{ height: 40, borderBottom: "1px solid " + G200, display: "flex", alignItems: "center", padding: "0 16px", gap: 8, flexShrink: 0 }}>
+        <span style={{ padding: "3px 8px", border: "1px solid " + G300, borderRadius: 4, fontSize: 12, color: G600 }}>Быстрые фильтры</span>
+        <span style={{ padding: "3px 8px", border: "1px solid " + G300, borderRadius: 4, fontSize: 12, color: G600 }}>Отчеты ▾</span>
+        <div style={{ flex: 1 }} />
+        <span style={{ fontSize: 12, color: G500 }}>Показано 45 586</span>
+        <span style={{ padding: "3px 8px", border: "1px solid " + G300, borderRadius: 4, fontSize: 12, color: G600 }}>Действия ▾</span>
+      </div>
+
+      {/* Page */}
+      <div style={{ flex: 1, overflow: "auto" }}>
+        <PageContent page={page} />
+      </div>
+
+      {/* Overlay */}
+      {chatOpen && <div onClick={function() { setChatOpen(false); }} style={{ position: "fixed", inset: 0, zIndex: 1400 }} />}
+
+      {/* Chat panel */}
+      <ChatPanel open={chatOpen} onClose={function() { setChatOpen(false); }} page={page} startNew={chatNew} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
